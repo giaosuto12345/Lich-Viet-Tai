@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lịch Việt</string>
+    <string name="widget_4x1_label">1. Thanh trong suốt (4×1)</string>
+    <string name="widget_4x1_desc">Thanh ngang gọn nhẹ hiển thị ngày Dương, Âm lịch và sự kiện sắp tới.</string>
+    <string name="widget_2x1_label">2. Thẻ gọn Âm – Dương (2×1)</string>
+    <string name="widget_2x1_desc">Hiển thị nhanh ngày Dương, ngày Âm và Can Chi hôm nay.</string>
+    <string name="widget_2x2_label">3. Tờ lịch Con Giáp (2×2)</string>
+    <string name="widget_2x2_desc">Thẻ vuông hiển thị ngày Dương, Âm lịch và hình linh vật 12 Con Giáp của ngày.</string>
+    <string name="widget_4x2_label">4. Lịch ngày đầy đủ (4×2)</string>
+    <string name="widget_4x2_desc">Hiển thị ngày Dương, Âm lịch, Con Giáp, Ngũ Hành, Giờ Hoàng Đạo và sự kiện.</string>
+    <string name="widget_4x3_label">5. Lịch tháng mini (4×3)</string>
+    <string name="widget_4x3_desc">Lưới lịch cả tháng Dương – Âm có nút chuyển tháng ngay trên màn hình chính.</string>
+    <string name="notif_channel_reminder_name">Nhắc ngày giỗ &amp; Lễ Âm lịch</string>
+    <string name="notif_channel_reminder_desc">Thông báo nhắc ngày Mùng 1, Rằm, Lễ Tết và sự kiện cá nhân.</string>
+    <string name="notif_channel_live_name">Thẻ ngày đặc biệt hôm nay</string>
+    <string name="notif_channel_live_desc">Hiển thị gọn thông tin ngày Mùng 1, Rằm hoặc ngày giỗ trong ngày.</string>
+</resources>

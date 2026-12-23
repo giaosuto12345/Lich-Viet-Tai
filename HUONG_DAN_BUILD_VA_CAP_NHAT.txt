@@ -1,0 +1,58 @@
+====================================================================
+HƯỚNG DẪN BUILD APK TỰ ĐỘNG (GITHUB ACTIONS) & CẬP NHẬT LỊCH VIỆT
+====================================================================
+
+1. THÔNG TIN DỰ ÁN
+- Tên ứng dụng   : Lịch Việt
+- Application ID : vn.lichviet.offline
+- Kiến trúc      : Kotlin Native + WebView Offline-First (0% CDN)
+- Tính năng Native:
+  + Nhắc ngày giỗ, Mùng 1, Rằm, Lễ Tết qua AlarmManager (kể cả khi đóng app)
+  + Tự khôi phục lịch nhắc sau khi khởi động lại máy / đổi ngày
+  + 2 Widget màn hình chính Native: Lịch Việt gọn (2x1) & đầy đủ (4x2)
+  + Lưu & chia sẻ tệp sao lưu .json qua MediaStore / SAF / FileProvider
+  + Phản hồi xúc giác (Haptics) & Vuốt lùi xem trước (Predictive Back)
+
+2. TẠO KHÓA KÝ CỐ ĐỊNH LẦN ĐẦU (CHẠY TRÊN MÁY TÍNH CỦA BẠN)
+Mở PowerShell hoặc Terminal (đã cài JDK 17) và chạy lệnh sau:
+
+  keytool -genkeypair -v -keystore lichviet-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias lichviet
+
+* LƯU Ý QUAN TRỌNG:
+  - Lưu giữ tệp `lichviet-release.jks` và mật khẩu ở nơi an toàn (Google Drive cá nhân / USB dự phòng).
+  - KHÔNG đẩy tệp `.jks` lên GitHub.
+  - Mọi bản cập nhật sau này dùng cùng 1 khóa này để cài đè giữ nguyên 100% dữ liệu ngày giỗ.
+
+Chuyển tệp khóa sang chuỗi Base64 (PowerShell trên Windows):
+  [Convert]::ToBase64String([IO.File]::ReadAllBytes("lichviet-release.jks")) | Set-Clipboard
+
+(Hoặc trên Linux/macOS):
+  base64 -w 0 lichviet-release.jks
+
+3. KHAI BÁO 4 GITHUB SECRETS
+Trên kho GitHub của bạn, vào:
+  Settings -> Secrets and variables -> Actions -> New repository secret
+
+Tạo đúng 4 biến sau:
+  1) KEYSTORE_BASE64   : Chuỗi Base64 vừa copy ở bước 2
+  2) KEYSTORE_PASSWORD : Mật khẩu keystore bạn vừa đặt
+  3) KEY_ALIAS         : lichviet
+  4) KEY_PASSWORD      : Mật khẩu key bạn vừa đặt
+
+4. ĐẨY MÃ NGUỒN & TẢI FILE APK
+- Giải nén toàn bộ thư mục dự án và đẩy lên nhánh `main` (hoặc `master`) của GitHub.
+- Lưu ý về Gradle Wrapper: Workflow GitHub Actions đã cài sẵn Gradle 8.11.1 nên có thể build ngay lập tức mà KHÔNG cần có sẵn tệp nhị phân `gradle-wrapper.jar`. Nếu bạn mở dự án bằng Android Studio trên máy tính, chỉ cần chạy `gradle wrapper` để tạo thêm `gradlew`/`gradle-wrapper.jar`.
+- Vào tab **Actions** trên GitHub -> chọn lượt chạy **Build Signed APK - Lich Viet** -> kéo xuống mục **Artifacts** để tải tệp `LichViet-v1.0.x-release.apk`.
+
+5. THIẾT LẬP TRÊN ĐIỆN THOẠI SAU KHI CÀI APK
+Để nhắc ngày giỗ và Widget tự nhảy ngày chính xác lúc 00:00 trên các máy tối ưu pin mạnh (OriginOS, MIUI, OneUI, ColorOS...):
+- Mở Lịch Việt -> tab **Tiện ích** -> mục **Nhắc lịch nền & Widget Native**:
+  1) Bấm bật **Quyền Thông báo** (Android 13+).
+  2) Bấm bật **Quyền Báo thức chính xác** (Android 12+).
+  3) Bấm **Tắt tối ưu pin cho Lịch Việt** (chọn "Không hạn chế").
+- Ra màn hình chính -> nhấn giữ khoảng trống -> chọn **Widget** -> tìm **Lịch Việt** -> kéo thả bản `2x1` hoặc `4x2`.
+
+6. CẬP NHẬT PHIÊN BẢN MỚI KHÔNG MẤT DỮ LIỆU
+- Mỗi lần đẩy code lên nhánh `main`, `versionCode` tự động tăng theo `100 + github.run_number` và tên tệp xuất ra dạng `LichViet-v1.0.x-release.apk`.
+- Tải APK mới và bấm cài đè trực tiếp lên bản cũ. Toàn bộ ngày giỗ và cài đặt sẽ được giữ nguyên.
+- Nên bấm **Sao lưu JSON** định kỳ trong tab Tiện ích để dự phòng khi đổi điện thoại.

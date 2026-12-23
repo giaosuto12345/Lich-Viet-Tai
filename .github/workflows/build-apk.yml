@@ -1,0 +1,131 @@
+name: Build Signed APK - Lich Viet
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Loại bản build (release = Bản chính thức đã ký cố định; debug = Bản thử nhanh)"
+        required: true
+        default: "release"
+        type: choice
+        options:
+          - release
+          - debug
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Tải mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cài đặt Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Xác định lệnh Gradle
+        id: gradle_cmd
+        run: |
+          if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
+            chmod +x gradlew
+            echo "cmd=./gradlew" >> "$GITHUB_OUTPUT"
+          else
+            echo "cmd=gradle" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Kiểm tra GitHub Secrets, giải mã & xác thực Keystore (Release)
+        if: ${{ (inputs.build_type || 'release') == 'release' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Thiếu 1 trong 4 GitHub Secrets bắt buộc: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
+          if [ ! -s "$RUNNER_TEMP/release.jks" ]; then
+            echo "::error::Giải mã KEYSTORE_BASE64 thất bại hoặc tệp keystore rỗng."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Keystore không khớp mật khẩu KEYSTORE_PASSWORD hoặc không tìm thấy alias '$KEY_ALIAS'."
+            echo "Danh sách alias thực tế có trong keystore:"
+            keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" 2>&1 | grep -iE "Alias|PrivateKeyEntry|Keystore" || true
+            exit 1
+          fi
+          echo "Xác thực Keystore & alias '$KEY_ALIAS' thành công."
+
+      - name: Kiểm tra tĩnh (Lint) & Biên dịch APK Release đã ký
+        if: ${{ (inputs.build_type || 'release') == 'release' }}
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          "${{ steps.gradle_cmd.outputs.cmd }}" lintRelease assembleRelease --no-daemon
+
+      - name: Xác minh chữ ký APK Release bằng apksigner
+        if: ${{ (inputs.build_type || 'release') == 'release' }}
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "::error::Không tìm thấy công cụ apksigner trong ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          FOUND=0
+          while IFS= read -r apk; do
+            FOUND=1
+            echo "=== Kiểm tra APK: $apk ==="
+            ls -lh "$apk"
+            "$APKSIGNER" verify --print-certs "$apk"
+          done < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name "*.apk" | sort)
+          if [ "$FOUND" -eq 0 ]; then
+            echo "::error::Không tìm thấy tệp APK Release đầu ra"
+            exit 1
+          fi
+
+      - name: Tải lên tệp APK Release (Artifact)
+        if: ${{ (inputs.build_type || 'release') == 'release' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: LichViet-Release-APK-${{ github.run_number }}
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Biên dịch bản Debug thử nhanh (chỉ khi chọn thủ công)
+        if: ${{ inputs.build_type == 'debug' }}
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          "${{ steps.gradle_cmd.outputs.cmd }}" lintDebug assembleDebug --no-daemon
+
+      - name: Tải lên tệp APK Debug thử nhanh (Artifact)
+        if: ${{ inputs.build_type == 'debug' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: LichViet-Debug-Test-APK-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Dọn sạch Keystore tạm
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
